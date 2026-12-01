@@ -5,6 +5,7 @@
   const D = window.ALGODESK_DATA;
   const app = document.getElementById("app");
   const clone = (v) => JSON.parse(JSON.stringify(v));
+  const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
 
   const state = {
     docs: clone(D.knowledge.docs),
@@ -16,7 +17,8 @@
     quick: clone(D.qa.quick),
     waiting: D.qa.waiting,
     toggles: { ssoRequired: false, ip: false, device: false },
-    slackResult: null
+    slackResult: null,
+    slackPane: "app"
   };
 
   /* ---------- Helpers ---------- */
@@ -38,6 +40,7 @@
   const refreshIcons = () => {
     if (window.lucide) window.lucide.createIcons();
   };
+  const closeNav = () => document.body.classList.remove("nav-open");
 
   let toastTimer;
   function toast(msg) {
@@ -64,6 +67,11 @@
         <path d="M4 21l4-7h16l-4 7z" fill="#4285F4"/>
       </svg>
     </span>`;
+
+  const menuBtn = () =>
+    `<button class="icon-btn menu-btn" data-action="toggle-nav" aria-label="メニューを開く">${icon("menu")}</button>`;
+  const closeBtn = () =>
+    `<button class="icon-btn sidebar-close" data-action="close-nav" aria-label="メニューを閉じる">${icon("x")}</button>`;
 
   const pageHead = (title, sub, actions = "") => `
     <div class="page-head">
@@ -97,7 +105,9 @@
 
     return `
       <div class="frame">
-        <aside class="sidebar">
+        <div class="backdrop" data-action="close-nav"></div>
+        <aside class="sidebar" aria-label="メインメニュー">
+          ${closeBtn()}
           <div class="brand">
             ${logo()}
             <div>
@@ -120,7 +130,10 @@
         </aside>
         <div class="main">
           <header class="topbar">
-            <div class="crumbs">${crumbHtml}</div>
+            <div class="topbar-left">
+              ${menuBtn()}
+              <div class="crumbs">${crumbHtml}</div>
+            </div>
             <div class="top-right">
               <span class="badge">デモ環境</span>
               <button class="icon-btn" data-action="toast" data-msg="新しい通知が1件あります（デモ）" aria-label="通知">
@@ -184,11 +197,11 @@
       .map(
         (r) => `
         <tr>
-          <td>${esc(r.q)}</td>
+          <td class="cell-main">${esc(r.q)}</td>
           <td>${esc(r.ch)}</td>
           <td>${pill(r.status, r.tone)}</td>
           <td>${esc(r.updated)}</td>
-          <td class="row-link"><a href="${r.link}" aria-label="詳細">${icon("chevron-right", "sm")}</a></td>
+          <td class="row-link cell-end"><a href="${r.link}" aria-label="詳細">${icon("chevron-right", "sm")}</a></td>
         </tr>`
       )
       .join("");
@@ -235,15 +248,15 @@
           <h2 class="card-title">最近の問い合わせ</h2>
           <a class="link" href="#/dashboard">すべて見る${icon("arrow-right", "sm")}</a>
         </div>
-        <table class="table">
+        <table class="table table-cards">
           <thead><tr><th>問い合わせ</th><th>チャネル</th><th>状態</th><th>更新</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
       <div class="card card-pad sync-row">
-        <h2 class="card-title" style="width:200px">ナレッジ同期状況</h2>
+        <h2 class="card-title sync-title" style="width:200px">ナレッジ同期状況</h2>
         ${sources}
-        <div style="margin-left:auto;text-align:right">
+        <div class="sync-link" style="margin-left:auto;text-align:right">
           <a class="link" href="#/knowledge">ナレッジを管理${icon("arrow-right", "sm")}</a>
           <div style="font-size:11px;color:#475569">最終同期 ${d.lastSync} ｜ デモデータ</div>
         </div>
@@ -258,11 +271,11 @@
       .map(
         (d) => `
         <tr data-title="${esc(d.title)}" data-source="${esc(d.source)}">
-          <td>${esc(d.title)}</td>
+          <td class="cell-main">${esc(d.title)}</td>
           <td>${esc(d.source)}</td>
           <td>${esc(d.category)}</td>
           <td>${d.status === "利用可能" ? pill("利用可能", "green", "pill-sq") : pill(d.status, "indigo", "pill-sq")}</td>
-          <td>${esc(d.updated)}</td>
+          <td class="cell-end">${esc(d.updated)}</td>
         </tr>`
       )
       .join("");
@@ -366,7 +379,7 @@
         </div>
       </div>
       <div class="card card-pad" style="padding-top:6px;padding-bottom:6px">
-        <table class="table">
+        <table class="table table-cards">
           <thead><tr><th>タイトル</th><th>登録元</th><th>カテゴリ</th><th>状態</th><th>最終更新</th></tr></thead>
           <tbody id="kn-rows">${docRows()}</tbody>
         </table>
@@ -449,10 +462,10 @@
         const total = t.items.length;
         return `
           <tr class="task-row ${t.id === task.id ? "selected" : ""}" data-action="select-task" data-id="${t.id}" data-name="${esc(t.name)}" data-owner="${esc(t.owner)}">
-            <td class="task-name"><strong>${esc(t.name)}</strong>${pill(t.template, t.id === task.id ? "indigo" : "slate", "pill-sq")}</td>
-            <td>${esc(t.owner)}</td>
-            <td class="${t.overdue ? "overdue" : ""}">${esc(t.due)} ${t.overdue ? pill("期限超過", "amber", "pill-sq") : ""}</td>
-            <td><div class="prog-cell"><div class="progress"><span style="width:${(done / total) * 100}%"></span></div><span>${done} / ${total}</span></div></td>
+            <td class="task-name cell-main"><strong>${esc(t.name)}</strong>${pill(t.template, t.id === task.id ? "indigo" : "slate", "pill-sq")}</td>
+            <td data-label="担当">${esc(t.owner)}</td>
+            <td data-label="期限" class="${t.overdue ? "overdue" : ""}">${esc(t.due)} ${t.overdue ? pill("期限超過", "amber", "pill-sq") : ""}</td>
+            <td class="cell-full"><div class="prog-cell"><div class="progress"><span style="width:${(done / total) * 100}%"></span></div><span>${done} / ${total}</span></div></td>
           </tr>`;
       })
       .join("");
@@ -484,7 +497,7 @@
       <div class="grid-4">${kpis}</div>
       <div class="section-head">
         <h2>テンプレートから開始</h2>
-        <button class="link" data-action="toast" data-msg="すべてのテンプレートを表示します（デモ）">すべてのテンプレート${icon("arrow-right", "sm")}</button>
+        <button class="link" data-action="toast" data-msg="すべてのテンプレートを表示します（デモ）">すべて${icon("arrow-right", "sm")}</button>
       </div>
       <div class="template-grid">${templates}</div>
       <div class="ops-row">
@@ -492,15 +505,15 @@
           <div class="card-head">
             <h2 class="card-title" style="font-size:17px">進行中の業務</h2>
             <div class="select-wrap" style="width:150px">
-              <select id="ops-owner" class="input" style="height:32px;font-size:12.5px">
+              <select id="ops-owner" class="input" style="height:34px;font-size:13px">
                 <option value="">すべての担当者</option>
-                ${owners.map((o) => `<option>${o}</option>`).join("")}
+                ${owners.map((ow) => `<option>${ow}</option>`).join("")}
               </select>
               ${icon("chevron-down", "xs")}
             </div>
           </div>
           <div class="search ops-filters">${icon("search", "sm")}<input id="ops-search" class="input" placeholder="業務名・対象者で検索"></div>
-          <table class="table">
+          <table class="table table-cards">
             <thead><tr><th>業務名</th><th>担当</th><th>期限</th><th>進捗</th></tr></thead>
             <tbody id="ops-rows">${rows}</tbody>
           </table>
@@ -509,7 +522,7 @@
             <button class="link" data-action="toast" data-msg="すべての業務を表示します（デモ）">すべて見る${icon("arrow-right", "sm")}</button>
           </div>
         </div>
-        <div class="card card-pad" style="display:flex;flex-direction:column;gap:14px">
+        <div class="card card-pad" id="task-detail" style="display:flex;flex-direction:column;gap:14px">
           <div class="detail-head">
             <div>
               ${pill(task.template, "indigo", "pill-sq")}
@@ -654,7 +667,7 @@
               <dt>IP制限</dt>
               <dd class="toggle-line"><button class="switch ${tg.ip ? "on" : ""}" data-action="toggle" data-key="ip" aria-label="IP制限"></button>IP制限を有効にする</dd>
               <dt>許可するIPアドレス / CIDR</dt>
-              <dd style="display:flex;gap:10px;align-items:center"><input class="input" value="203.0.113.0/24" style="height:32px"><button class="link">入力例</button></dd>
+              <dd style="display:flex;gap:10px;align-items:center"><input class="input" value="203.0.113.0/24" style="height:36px"><button class="link">入力例</button></dd>
               <dt></dt>
               <dd><button class="btn btn-sm" data-action="toast" data-msg="許可IPを追加します（デモ）">${icon("plus", "xs")}許可IPを追加</button></dd>
             </dl>
@@ -717,7 +730,7 @@
         <div class="answer handoff">
           <h4>${icon("circle-check", "sm")}${esc(m.title)}</h4>
           <dl>${m.lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-          <div style="font-size:14px;color:#475569">${esc(m.note)}</div>
+          <div style="font-size:13.5px;color:#475569">${esc(m.note)}</div>
         </div>`;
     }
 
@@ -750,8 +763,10 @@
       `<button class="hist ${active ? "active" : ""}" data-action="toast" data-msg="デモでは現在の相談のみ表示します。">${icon("message-circle")}${esc(title)}</button>`;
 
     return `
-      <div class="frame">
-        <aside class="emp-side">
+      <div class="frame chat-frame">
+        <div class="backdrop" data-action="close-nav"></div>
+        <aside class="emp-side" aria-label="相談履歴">
+          ${closeBtn()}
           <div class="brand">
             ${logo()}
             <div><div class="brand-name">AlgoDesk</div><div class="brand-sub">社内ITの相談窓口</div></div>
@@ -765,25 +780,29 @@
           ${h.week.map((t) => hist(t, false)).join("")}
           <div class="emp-bottom">
             <button class="hist" data-action="toast" data-msg="使い方ガイドを開きます（デモ）">${icon("circle-help")}使い方・ヘルプ</button>
+            <a class="hist show-sm" href="#/dashboard">${icon("layout-dashboard")}管理画面へ（デモ）</a>
             <div class="me">${avatar("山", "lg")}<div><strong>${esc(D.meta.employeeName)}</strong><small>マイアカウント</small></div></div>
           </div>
         </aside>
         <div class="emp-main">
           <header class="emp-head">
-            <div>
-              <h1>${esc(D.qa.title)}</h1>
-              <p>社内の手順をもとに、解決をお手伝いします。</p>
+            <div class="emp-head-left">
+              ${menuBtn()}
+              <div style="min-width:0">
+                <h1>${esc(D.qa.title)}</h1>
+                <p>社内の手順をもとに、解決をお手伝いします。</p>
+              </div>
             </div>
             <div class="top-right">
               <span class="badge">デモ環境</span>
-              <button class="btn" style="height:44px" data-action="handoff">${icon("user")}担当者に相談</button>
+              <button class="btn" style="height:44px" data-action="handoff">${icon("user")}<span class="hide-sm">担当者に</span>相談</button>
             </div>
           </header>
           <div class="chat-scroll" id="chat-feed">${chatFeedHtml()}</div>
           <div class="composer">
             <form id="chat-form" autocomplete="off">
               <button type="button" class="icon-btn" data-action="chat-quick" data-quick="attach" aria-label="ファイルを添付">${icon("paperclip")}</button>
-              <input id="chat-input" placeholder="メッセージを入力、または画像を添付" maxlength="500">
+              <input id="chat-input" placeholder="メッセージを入力、または画像を添付" maxlength="500" enterkeyhint="send">
               <button type="submit" class="send" aria-label="送信">${icon("arrow-up")}</button>
             </form>
             <p>パスワードや認証コードは送信しないでください。</p>
@@ -856,12 +875,17 @@
            </div>`;
 
     const skeleton = (w) => `<div class="skeleton">${avatar("", "square")}<div>${w.map((x) => `<i style="width:${x}%"></i>`).join("")}</div></div>`;
+    const pane = state.slackPane;
 
     return `
-      <div class="slack">
+      <div class="slack" data-pane="${pane}">
         <div class="slack-top">
           <span class="traffic"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></span>
           <div class="slack-search">${icon("search", "sm")}${esc(D.meta.workspace)} を検索</div>
+        </div>
+        <div class="slack-switch" role="tablist" aria-label="表示する画面">
+          <button class="${pane === "channel" ? "active" : ""}" data-action="slack-pane" data-pane="channel" role="tab">${icon("hash", "sm")}情シス相談</button>
+          <button class="${pane === "app" ? "active" : ""}" data-action="slack-pane" data-pane="app" role="tab">${logo("mini")}AlgoDesk</button>
         </div>
         <nav class="slack-rail">
           <div class="ws">S</div>
@@ -888,14 +912,14 @@
               ${logo()}
               <div>
                 <div class="s-name">AlgoDesk <span class="app-tag">アプリ</span><small>10:18</small></div>
-                <div>回答をお送りしました。サイドパネルでご確認ください →</div>
-                <span class="reaction">✅ 1</span>
+                <button class="inline-link" data-action="slack-pane" data-pane="app">回答をお送りしました。サイドパネルでご確認ください →</button>
+                <div><span class="reaction">✅ 1</span></div>
               </div>
             </div>
           </div>
           <div class="slack-composer">${icon("plus")}<input placeholder="#情シス相談 へのメッセージ" aria-label="メッセージ">${icon("send-horizontal")}</div>
         </section>
-        <section class="slack-panel">
+        <section class="slack-panel app">
           <div class="slack-panel-head">
             ${logo()}
             <div>AlgoDesk<br><small>社内ヘルプデスク</small></div>
@@ -923,7 +947,7 @@
             </div>
             <div class="s-msg">
               ${logo()}
-              <div>
+              <div style="flex:1;min-width:0">
                 <div class="s-name">AlgoDesk <span class="app-tag">アプリ</span><small>10:18</small></div>
                 <div>この回答で解決しましたか？</div>
                 ${result}
@@ -951,6 +975,7 @@
   }
 
   function render() {
+    closeNav();
     const key = currentRoute();
     app.innerHTML = routes[key]();
     const group = key === "qa" ? "qa" : key === "slack" ? "slack" : "admin";
@@ -964,11 +989,19 @@
 
   /* ---------- Events ---------- */
   document.addEventListener("click", (e) => {
+    if (e.target.closest(".sidebar a, .emp-side a")) closeNav();
+
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const action = el.dataset.action;
 
     switch (action) {
+      case "toggle-nav":
+        document.body.classList.toggle("nav-open");
+        break;
+      case "close-nav":
+        closeNav();
+        break;
       case "toast":
         toast(el.dataset.msg);
         break;
@@ -976,7 +1009,7 @@
         state.modalOpen = true;
         state.modalTab = "text";
         render();
-        document.getElementById("kn-title")?.focus();
+        if (!isMobile()) document.getElementById("kn-title")?.focus();
         break;
       case "close-modal":
         if (el.classList.contains("overlay") && e.target !== el) return;
@@ -993,6 +1026,9 @@
       case "select-task":
         state.selectedTaskId = el.dataset.id;
         render();
+        if (isMobile()) {
+          document.getElementById("task-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
         break;
       case "toggle-check": {
         const task = state.tasks.find((t) => t.id === state.selectedTaskId);
@@ -1022,10 +1058,15 @@
         handoff();
         break;
       case "new-chat":
+        closeNav();
         state.chat = [{ from: "bot", type: "text", text: "こんにちは。社内ITの困りごとをお聞かせください。", time: nowTime() }];
         state.quick = [];
         state.waiting = "";
         updateChat();
+        break;
+      case "slack-pane":
+        state.slackPane = el.dataset.pane;
+        render();
         break;
       case "slack-feedback":
         if (el.dataset.result === "retry") {
@@ -1078,7 +1119,10 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.modalOpen) {
+    if (e.key !== "Escape") return;
+    if (document.body.classList.contains("nav-open")) {
+      closeNav();
+    } else if (state.modalOpen) {
       state.modalOpen = false;
       render();
     }
